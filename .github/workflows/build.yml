@@ -33,7 +33,16 @@ jobs:
           mkdir -p ~/Library/Audio/Plug-Ins/Components
           cp -R "build/ProperLoop_artefacts/Release/AU/ProperLoop ADV.component" ~/Library/Audio/Plug-Ins/Components/
           killall -9 AudioComponentRegistrar || true
-          auval -v aumu Prlp Jbnd
+          set +e
+          auval -v aumu Prlp Jbnd > auval.txt 2>&1
+          code=$?
+          echo "----- auval output (last 80 lines) -----"
+          tail -80 auval.txt
+          echo "----- auval exit code: $code -----"
+          for f in $(ls -t ~/Library/Logs/DiagnosticReports/*.ips ~/Library/Logs/DiagnosticReports/*.crash 2>/dev/null | head -3); do
+            echo "===== crash report: $f"; head -c 12000 "$f"; echo
+          done
+          exit $code
       - name: Package
         run: |
           mkdir -p dist
