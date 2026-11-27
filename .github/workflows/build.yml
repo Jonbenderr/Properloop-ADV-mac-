@@ -1,0 +1,47 @@
+# Builds ProperLoop ADV for Windows and macOS on GitHub's servers.
+# Push this folder to a GitHub repo, then download the results from the "Actions" tab
+# (open the latest run, scroll to "Artifacts").
+name: Build
+on: [push, workflow_dispatch]
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -B build -G "Visual Studio 17 2022" -A x64
+      - name: Build
+        run: cmake --build build --config Release --target ProperLoop_VST3 ProperLoop_Standalone
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ProperLoop-ADV-Windows
+          path: |
+            build/ProperLoop_artefacts/Release/VST3
+            build/ProperLoop_artefacts/Release/Standalone
+
+  macos:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - name: "Configure (universal: Apple Silicon + Intel)"
+        run: cmake -B build -G Xcode -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=10.15
+      - name: Build VST3, AU and Standalone
+        run: cmake --build build --config Release --target ProperLoop_VST3 ProperLoop_AU ProperLoop_Standalone -- -quiet
+      - name: Validate the Audio Unit (auval)
+        continue-on-error: true
+        run: |
+          mkdir -p ~/Library/Audio/Plug-Ins/Components
+          cp -R "build/ProperLoop_artefacts/Release/AU/ProperLoop ADV.component" ~/Library/Audio/Plug-Ins/Components/
+          killall -9 AudioComponentRegistrar || true
+          auval -v aumu Prlp Jbnd
+      - name: Package
+        run: |
+          mkdir -p dist
+          cd build/ProperLoop_artefacts/Release
+          ditto -c -k --keepParent "VST3/ProperLoop ADV.vst3" "$GITHUB_WORKSPACE/dist/ProperLoop ADV.vst3.zip"
+          ditto -c -k --keepParent "AU/ProperLoop ADV.component" "$GITHUB_WORKSPACE/dist/ProperLoop ADV.component.zip"
+          ditto -c -k --keepParent "Standalone/ProperLoop ADV.app" "$GITHUB_WORKSPACE/dist/ProperLoop ADV.app.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ProperLoop-ADV-Mac
+          path: dist
