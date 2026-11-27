@@ -23,10 +23,10 @@ pitch-preserving time-stretch, lots of randomisation, and drag-out of the result
 
 ## Build from source (Windows)
 
-Requirements: **Visual Studio 2022** (workload "Desktop development with C++"), **CMake 3.22+**, **Git**.
+Requirements: **Visual Studio 2022 or newer** (workload "Desktop development with C++"), **CMake 3.22+**, **Git**.
 
 ```bat
-cmake -B build -G "Visual Studio 17 2022" -A x64
+cmake -B build -A x64
 cmake --build build --config Release --target ProperLoop_VST3 ProperLoop_Standalone
 ```
 
