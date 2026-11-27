@@ -47,6 +47,7 @@ jobs:
         run: |
           mkdir -p dist
           cd build/ProperLoop_artefacts/Release
+          lipo -info "VST3/ProperLoop ADV.vst3/Contents/MacOS/ProperLoop ADV" "AU/ProperLoop ADV.component/Contents/MacOS/ProperLoop ADV" "Standalone/ProperLoop ADV.app/Contents/MacOS/ProperLoop ADV"
           ditto -c -k --keepParent "VST3/ProperLoop ADV.vst3" "$GITHUB_WORKSPACE/dist/ProperLoop ADV.vst3.zip"
           ditto -c -k --keepParent "AU/ProperLoop ADV.component" "$GITHUB_WORKSPACE/dist/ProperLoop ADV.component.zip"
           ditto -c -k --keepParent "Standalone/ProperLoop ADV.app" "$GITHUB_WORKSPACE/dist/ProperLoop ADV.app.zip"
