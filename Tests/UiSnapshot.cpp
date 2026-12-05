@@ -54,6 +54,7 @@ struct App : juce::JUCEApplication
         juce::Random r (7);
         pl::rnd::everything (proc->pattern, 16, proc->bank.loadedMask(), r, true);
         proc->apvts.getParameter ("poly")->setValueNotifyingHost (1.0f);
+        { auto* ps = proc->apvts.getParameter ("pitchScale"); ps->setValueNotifyingHost (ps->convertTo0to1 (2.0f)); }
         proc->storeScene (0); proc->storeScene (1); proc->storeScene (2);
         proc->apvts.getParameter ("run")->setValueNotifyingHost (1.0f);
         proc->apvts.getParameter ("chaos")->setValueNotifyingHost (0.2f);

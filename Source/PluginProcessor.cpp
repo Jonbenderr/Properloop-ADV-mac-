@@ -5,7 +5,7 @@ using namespace pl;
 
 // Step division, pattern length, swing and the Auto-Mutate settings travel with each scene.
 const char* const ProperLoopProcessor::sceneParamIds[ProperLoopProcessor::kSceneParams]
-    = { "division", "length", "swing", "mutate", "mutateAmt" };
+    = { "division", "length", "swing", "mutate", "mutateAmt", "pitchScale" };
 
 static EngineParams& bindParams (EngineParams& p, juce::AudioProcessorValueTreeState& s) { p.bind (s); return p; }
 

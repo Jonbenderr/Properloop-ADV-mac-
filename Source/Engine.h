@@ -110,6 +110,11 @@ private:
     int padFxMask = 0;
     inline void renderPad (PadVoice&, double bps, double fadeBeats, float& l, float& r);
     int alwaysFxMask() const;
+    int stepPitch (const Step& s) const   // per-step pitch, locked to the Pitch lane's scale
+    {
+        return juce::jlimit (-kMaxStepPitch, kMaxStepPitch,
+                             quantizePitch (juce::jlimit (-kMaxStepPitch, kMaxStepPitch, s.pitch.load()), (int) params.pitchScale->load()));
+    }
 
     EngineParams& params;
     Pattern& pattern;

@@ -715,6 +715,7 @@ MainPanel::MainPanel (ProperLoopProcessor& p)
       division (p.apvts, "division", "STEP"),
       mutate (p.apvts, "mutate", "AUTO-MUTATE"),
       pitchMode (p.apvts, "pitchMode", "STEP PITCH"),
+      pitchScale (p.apvts, "pitchScale", {}),
       dragPad (p)
 {
     runBtn.setClickingTogglesState (true);
@@ -733,12 +734,14 @@ MainPanel::MainPanel (ProperLoopProcessor& p)
     seqBtn.setTooltip ("Sequencer on/off. Off = the pattern doesn't run; play steps by hand with MIDI notes C2 and up (step 1 = C2).");
     seqAtt = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (p.apvts, "seqOn", seqBtn);
     addAndMakeVisible (seqBtn);
+    pitchScale.box.setTooltip ("Pitch lane scale: steps snap to this scale (0 = the loop's own key). Chromatic = no lock.");
+    pitchScale.box.onChange = [this] { repaintSequencer(); };
     pitchMode.box.setTooltip ("Keep time: pitched steps keep their length (pre-rendered, pitch-preserving). Speed: classic sampler - higher plays faster.");
     chaos.slider.setTooltip ("Live shuffle: chance each step is swapped for another step of your pattern as it plays (pattern is not changed)");
     mutateAmt.slider.setTooltip ("How scrambled MUTATE / Auto-Mutate make each lane (100% = fully shuffled)");
     mutate.box.setTooltip ("Every N bars, scramble each lane on its own (ratchets, pitches, gates, FX... land on other steps). Amount = how much.");
     for (auto* c : std::initializer_list<juce::Component*> { &runBtn, &intBpm, &length, &swing, &chaos, &mutateAmt,
-                                                             &master, &division, &mutate, &pitchMode, &dragPad })
+                                                             &master, &division, &mutate, &pitchMode, &pitchScale, &dragPad })
         addAndMakeVisible (c);
 
     // ---- slots
@@ -819,9 +822,14 @@ MainPanel::MainPanel (ProperLoopProcessor& p)
     setupLane (pitchLane, "Pitch", col::lane);
     pitchLane.bipolar = true;
     pitchLane.quantize = pl::kNumPitchVars;
-    pitchLane.get = [&pat] (int s) { return (float) (pat[s].pitch.load() + pl::kMaxStepPitch) / (float) (2 * pl::kMaxStepPitch); };
-    pitchLane.setValue = [&pat] (int s, float v) { pat[s].pitch = (int) std::round (v * 2 * pl::kMaxStepPitch) - pl::kMaxStepPitch; };
-    pitchLane.text = [&pat] (int s) { const int v = pat[s].pitch.load(); return v == 0 ? juce::String() : (v > 0 ? "+" : "") + juce::String (v); };
+    auto snapped = [this, &pat] (int s) { return pl::quantizePitch (pat[s].pitch.load(), (int) proc.params.pitchScale->load()); };
+    pitchLane.get = [snapped] (int s) { return (float) (snapped (s) + pl::kMaxStepPitch) / (float) (2 * pl::kMaxStepPitch); };
+    pitchLane.setValue = [this, &pat] (int s, float v)
+    {
+        const int raw = (int) std::round (v * 2 * pl::kMaxStepPitch) - pl::kMaxStepPitch;
+        pat[s].pitch = pl::quantizePitch (raw, (int) proc.params.pitchScale->load());   // draw = snap to scale
+    };
+    pitchLane.text = [snapped] (int s) { const int v = snapped (s); return v == 0 ? juce::String() : (v > 0 ? "+" : "") + juce::String (v); };
     pitchLane.resetStep = [&pat] (int s) { pat[s].pitch = 0; };
 
     setupLane (revLane, "Reverse", col::lane);
@@ -1181,6 +1189,7 @@ void MainPanel::resized()
     int di = 1;
     for (auto& d : defs)
     {
+        if (d.lane == &pitchLane) { pitchScale.setBounds (gx + 46, y + (d.h - 20) / 2, 60, 20); pitchScale.toFront (false); }
         d.lane->setBounds (gx, y, gw, d.h);
         const int ds = juce::jmin (20, d.h);
         dice[di++]->setBounds (diceX + 1, y + (d.h - ds) / 2, ds, ds);
@@ -1248,7 +1257,7 @@ void MainPanel::drawStepWave (juce::Graphics& g, juce::Rectangle<float> r, int s
     const bool rev = st.reverse.load();
     const float gate = juce::jlimit (0.03f, 1.0f, st.gate.load());
     const float vel = juce::jlimit (0.15f, 1.0f, st.gain.load());
-    const int pitch = st.pitch.load();
+    const int pitch = pl::quantizePitch (st.pitch.load(), (int) proc.params.pitchScale->load());
     const double rate = (pitch != 0 && (int) proc.params.pitchMode->load() == 1) ? std::pow (2.0, pitch / 12.0) : 1.0;
     const int origin = st.origin.load();
     const int slicePos = (origin >= 0 ? origin : step) + st.offset.load();

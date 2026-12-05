@@ -120,7 +120,7 @@ void Engine::triggerStep (int stepIndex, float velocity)
     if (mask == 0) return;
     const double nominal = divisionBeats ((int) params.division->load());
     const bool keepTime = (int) params.pitchMode->load() == 0;
-    const int pitch = juce::jlimit (-kMaxStepPitch, kMaxStepPitch, s.pitch.load());
+    const int pitch = stepPitch (s);
     const int origin = s.origin.load();
     const int slicePos = (origin >= 0 ? origin : stepIndex) + juce::jlimit (-kMaxOffset, kMaxOffset, s.offset.load());
 
@@ -344,7 +344,7 @@ void Engine::beginStep (juce::int64 k, double stepStart, double stepLen, double 
     cur.reverse = s.reverse.load();
     cur.gate = juce::jlimit (0.03f, 1.0f, s.gate.load());
     cur.gain = juce::jlimit (0.0f, 1.0f, s.gain.load());
-    cur.pitch = juce::jlimit (-kMaxStepPitch, kMaxStepPitch, s.pitch.load());
+    cur.pitch = stepPitch (s);
     int mask = s.fxMask.load();
 
     const float prob = s.prob.load();

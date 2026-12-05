@@ -41,7 +41,7 @@ public:
     std::atomic<bool> sceneUsed[pl::kNumScenes] {};
     std::atomic<int> activeScene { -1 };
     // Global settings stored with each scene (NaN = not stored, e.g. older sessions: leave as is)
-    static constexpr int kSceneParams = 5;
+    static constexpr int kSceneParams = 6;
     static const char* const sceneParamIds[kSceneParams];
     std::atomic<float> sceneParams[pl::kNumScenes][kSceneParams];
     pl::SlotBank bank;

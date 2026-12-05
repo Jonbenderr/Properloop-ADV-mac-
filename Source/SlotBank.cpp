@@ -324,7 +324,7 @@ bool SlotBank::renderSlot (int slot, bool respectDebounce)
     for (int i = 0; i < len; ++i)
     {
         const auto& st = (*pattern)[i];
-        const int p = st.pitch.load();
+        const int p = juce::jlimit (-kMaxStepPitch, kMaxStepPitch, quantizePitch (st.pitch.load(), (int) params.pitchScale->load()));
         if (st.slot.load() != slot || p == 0 || p < -kMaxStepPitch || p > kMaxStepPitch) continue;
         if (cur->variants[(size_t) (p + kMaxStepPitch)] != nullptr) continue;
 

@@ -20,6 +20,41 @@ inline int beatsFromIndex (int idx)              { static const int v[] { 0, 1, 
 inline const juce::StringArray& mutateNames()    { static juce::StringArray a { "Off", "1 bar", "2 bars", "4 bars", "8 bars" }; return a; }
 inline int mutateBars (int idx)                  { static const int v[] { 0, 1, 2, 4, 8 }; return v[juce::jlimit (0, 4, idx)]; }
 
+// ---- Scale lock for the per-step Pitch lane (0 = the loop's own key / tonic)
+inline const juce::StringArray& pitchScaleNames()
+{
+    static juce::StringArray a { "Chromatic", "Major", "Minor", "Dorian", "Phrygian", "Lydian", "Mixolydian",
+                                 "Harm Minor", "Maj Pent", "Min Pent", "Blues" };
+    return a;
+}
+
+/** Snaps a semitone offset to the nearest note of the chosen scale (ties go towards 0). */
+inline int quantizePitch (int semis, int scaleIdx)
+{
+    static const int masks[] {
+        0xFFF,                                                              // chromatic
+        (1<<0)|(1<<2)|(1<<4)|(1<<5)|(1<<7)|(1<<9)|(1<<11),                  // major
+        (1<<0)|(1<<2)|(1<<3)|(1<<5)|(1<<7)|(1<<8)|(1<<10),                  // minor
+        (1<<0)|(1<<2)|(1<<3)|(1<<5)|(1<<7)|(1<<9)|(1<<10),                  // dorian
+        (1<<0)|(1<<1)|(1<<3)|(1<<5)|(1<<7)|(1<<8)|(1<<10),                  // phrygian
+        (1<<0)|(1<<2)|(1<<4)|(1<<6)|(1<<7)|(1<<9)|(1<<11),                  // lydian
+        (1<<0)|(1<<2)|(1<<4)|(1<<5)|(1<<7)|(1<<9)|(1<<10),                  // mixolydian
+        (1<<0)|(1<<2)|(1<<3)|(1<<5)|(1<<7)|(1<<8)|(1<<11),                  // harmonic minor
+        (1<<0)|(1<<2)|(1<<4)|(1<<7)|(1<<9),                                 // major pentatonic
+        (1<<0)|(1<<3)|(1<<5)|(1<<7)|(1<<10),                                // minor pentatonic
+        (1<<0)|(1<<3)|(1<<5)|(1<<6)|(1<<7)|(1<<10) };                       // blues
+    const int mask = masks[juce::jlimit (0, 10, scaleIdx)];
+    auto inScale = [mask] (int v) { return (mask >> (((v % 12) + 12) % 12)) & 1; };
+    for (int d = 0; d <= 6; ++d)
+    {
+        const int towardZero = semis > 0 ? semis - d : semis + d;
+        const int away = semis > 0 ? semis + d : semis - d;
+        if (inScale (towardZero)) return towardZero;
+        if (inScale (away)) return away;
+    }
+    return 0;
+}
+
 inline const juce::StringArray& renderLenNames() { static juce::StringArray a { "Pattern", "1 bar", "2 bars", "4 bars", "8 bars", "16 bars", "32 bars", "64 bars" }; return a; }
 inline int renderLenBars (int idx)               { static const int v[] { 0, 1, 2, 4, 8, 16, 32, 64 }; return v[juce::jlimit (0, 7, idx)]; }
 
@@ -59,6 +94,7 @@ inline juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
     L.add (std::make_unique<AudioParameterChoice> (pid ("renderLen"), "Drag Loop Length", renderLenNames(), 3));
     L.add (std::make_unique<AudioParameterBool>   (pid ("seqOn"), "Sequencer On", true));
     L.add (std::make_unique<AudioParameterBool>   (pid ("poly"), "Poly Mode", false));
+    L.add (std::make_unique<AudioParameterChoice> (pid ("pitchScale"), "Pitch Lane Scale", pitchScaleNames(), 0));
     L.add (std::make_unique<AudioParameterChoice> (pid ("pitchMode"), "Step Pitch Mode", StringArray { "Keep time", "Speed" }, 0));
     L.add (std::make_unique<AudioParameterBool>   (pid ("click"), "Audition Click", true));
     L.add (std::make_unique<AudioParameterFloat>  (pid ("intBpm"), "Internal BPM", NormalisableRange<float> (40.0f, 240.0f, 0.1f), 120.0f));
@@ -105,7 +141,7 @@ inline juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
 /** Raw atomic pointers into the APVTS so the engine can read parameters lock-free. */
 struct EngineParams
 {
-    std::atomic<float>* master {}, *division {}, *length {}, *swing {}, *chaos {}, *mutate {}, *mutateAmt {}, *pitchMode {}, *poly {};
+    std::atomic<float>* master {}, *division {}, *length {}, *swing {}, *chaos {}, *mutate {}, *mutateAmt {}, *pitchMode {}, *pitchScale {}, *poly {};
     std::atomic<float>* vol[kNumSlots] {}, *pan[kNumSlots] {}, *pitch[kNumSlots] {}, *mode[kNumSlots] {}, *beats[kNumSlots] {};
     std::atomic<float>* fltType {}, *fltCut {}, *fltRes {}, *drvAmt {}, *drvMix {}, *crsBits {}, *crsRate {},
                       * ringFreq {}, *ringMix {}, *dlyTime {}, *dlyFb {}, *dlyMix {}, *revSize {}, *revDamp {}, *revMix {};
@@ -115,7 +151,7 @@ struct EngineParams
     {
         auto g = [&s] (const juce::String& n) { auto* p = s.getRawParameterValue (n); jassert (p != nullptr); return p; };
         master = g ("master"); division = g ("division"); length = g ("length"); swing = g ("swing");
-        chaos = g ("chaos"); mutate = g ("mutate"); mutateAmt = g ("mutateAmt"); pitchMode = g ("pitchMode"); poly = g ("poly");
+        chaos = g ("chaos"); mutate = g ("mutate"); mutateAmt = g ("mutateAmt"); pitchMode = g ("pitchMode"); pitchScale = g ("pitchScale"); poly = g ("poly");
         for (int i = 0; i < kNumSlots; ++i)
         {
             vol[i] = g (id::slot (i, "vol")); pan[i] = g (id::slot (i, "pan")); pitch[i] = g (id::slot (i, "pitch"));

@@ -273,7 +273,7 @@ private:
     bool lastPoly = false;
     void initialise();
     ui::Knob intBpm, length, swing, chaos, mutateAmt, master;
-    ui::Choice division, mutate, pitchMode;
+    ui::Choice division, mutate, pitchMode, pitchScale;
     ui::DragPad dragPad;
 
     // slots

@@ -119,6 +119,10 @@ no audio files needed. Generate bass and chords with the same Key/Scale so they 
     plays in Speed style.
   - **Speed**: classic sampler/turntable — +12 plays the slice at double speed, -12 at half speed.
   Step pitch adds to the slot's own Pitch knob.
+  The **scale menu** on the Pitch lane locks it to a scale: Chromatic (off), Major, Minor, Dorian, Phrygian,
+  Lydian, Mixolydian, Harmonic Minor, Major/Minor Pentatonic, Blues. 0 = the loop's own key. Drawn values snap
+  to the scale, and anything the dice, Mutate or MIDI pads produce plays in the scale too. Changing the scale
+  re-fits the whole lane instantly (your drawn values are kept). The scale is stored with scenes.
 - **Reverse**, **Ratchet** (x2–x4 retriggers), **Probability**, **Gate** (step length), **Velocity**.
 - Drag across steps to draw values. **Double-click** a step to reset it.
 - **STEP** sets the division (1/4–1/32), **LENGTH** 1–32 steps, **SWING** shuffles off-beats.

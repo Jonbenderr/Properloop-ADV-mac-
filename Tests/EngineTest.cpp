@@ -579,6 +579,34 @@ int main()
         CHECK (moved <= 6, "low Amount only nudges a few values (" << moved << " changed)");
     }
 
+
+    // ---- 19. Pitch lane scale lock
+    {
+        CHECK (quantizePitch (1, 0) == 1, "chromatic leaves pitches alone");
+        CHECK (quantizePitch (1, 1) == 0 && quantizePitch (6, 1) == 5 && quantizePitch (-1, 1) == -1 && quantizePitch (12, 1) == 12,
+               "major: +1 -> 0, +6 -> +5, -1 stays (B below), +12 stays");
+        CHECK (quantizePitch (4, 2) == 3 && quantizePitch (11, 2) == 10 && quantizePitch (-6, 2) == -5,
+               "minor: +4 -> +3, +11 -> +10, -6 -> -5");
+        CHECK (quantizePitch (2, 9) == 3 || quantizePitch (2, 9) == 0, "minor pentatonic snaps +2 to a scale note");
+        bool allIn = true;
+        for (int sc = 0; sc < 11; ++sc)
+            for (int v = -12; v <= 12; ++v)
+            {
+                const int q = quantizePitch (v, sc);
+                if (q < -12 || q > 12 || quantizePitch (q, sc) != q) allIn = false;
+            }
+        CHECK (allIn, "every scale: snapped values stay in range and are stable");
+        // The stretch renderer prepares the SNAPPED pitch, not the raw one
+        proc.apvts.getParameter ("pitchMode")->setValueNotifyingHost (0.0f);
+        auto* sc = proc.apvts.getParameter ("pitchScale"); sc->setValueNotifyingHost (sc->convertTo0to1 (2.0f));   // minor
+        bank.setPattern (&pattern);
+        for (int i = 0; i < kMaxSteps; ++i) { pattern[i].setDefault (0); pattern[i].pitch = 4; }
+        for (int guard = 0; guard < 64 && bank.renderPending (false); ++guard) {}
+        CHECK (bank.get (0)->variants[(size_t) (3 + kMaxStepPitch)] != nullptr && bank.get (0)->variants[(size_t) (4 + kMaxStepPitch)] == nullptr,
+               "renderer prepares +3 (snapped), not +4 (raw)");
+        sc->setValueNotifyingHost (0.0f);
+    }
+
     std::cout << (failures == 0 ? "ALL TESTS PASSED\n" : "SOME TESTS FAILED\n");
     return failures == 0 ? 0 : 1;
 }
